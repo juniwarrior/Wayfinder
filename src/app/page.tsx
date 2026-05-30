@@ -1,65 +1,175 @@
-import Image from "next/image";
+"use client";
+
+import { useCallback, useRef, useState } from "react";
+import { Header } from "@/components/Header";
+import { AnalyzeForm, PRESETS } from "@/components/AnalyzeForm";
+import { IntakeChat } from "@/components/IntakeChat";
+import { AgentConsole, type AgentState } from "@/components/AgentConsole";
+import { Dashboard } from "@/components/Dashboard";
+import type { AnalysisResult, AnalyzeEvent, ShipmentInput } from "@/lib/types";
+
+type Phase = "idle" | "running" | "done";
 
 export default function Home() {
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [agents, setAgents] = useState<AgentState[]>([]);
+  const [logs, setLogs] = useState<string[]>([]);
+  const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [active, setActive] = useState<ShipmentInput | null>(null);
+  const [manual, setManual] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const upsertAgent = useCallback((a: AgentState) => {
+    setAgents((prev) => {
+      const idx = prev.findIndex((p) => p.id === a.id);
+      if (idx === -1) return [...prev, a];
+      const next = [...prev];
+      next[idx] = a;
+      return next;
+    });
+  }, []);
+
+  const run = useCallback(
+    async (input: ShipmentInput) => {
+      setActive(input);
+      setPhase("running");
+      setAgents([]);
+      setLogs([]);
+      setResult(null);
+      setError(null);
+
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
+
+      try {
+        const res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(input),
+          signal: ctrl.signal,
+        });
+        if (!res.ok || !res.body) throw new Error(`Request failed (${res.status})`);
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split("\n\n");
+          buffer = parts.pop() ?? "";
+          for (const part of parts) {
+            const line = part.trim();
+            if (!line.startsWith("data:")) continue;
+            const json = line.slice(5).trim();
+            if (!json) continue;
+            let evt: AnalyzeEvent;
+            try {
+              evt = JSON.parse(json);
+            } catch {
+              continue;
+            }
+            if (evt.type === "agent") {
+              upsertAgent({ id: evt.id, name: evt.name, status: evt.status, summary: evt.summary });
+            } else if (evt.type === "log") {
+              setLogs((p) => [...p, evt.message]);
+            } else if (evt.type === "result") {
+              setResult(evt.data);
+              setPhase("done");
+            } else if (evt.type === "error") {
+              setError(evt.message);
+              setPhase("done");
+            }
+          }
+        }
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          setError(err instanceof Error ? err.message : "Analysis failed");
+          setPhase("done");
+        }
+      }
+    },
+    [upsertAgent],
+  );
+
+  const reset = () => {
+    abortRef.current?.abort();
+    setPhase("idle");
+    setResult(null);
+    setError(null);
+    setAgents([]);
+    setManual(false);
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+    <>
+      <Header dataMode={result?.dataMode} />
+      <main className="flex-1 mx-auto w-full max-w-7xl px-5">
+        {phase === "idle" && (
+          <div className="min-h-[calc(100vh-3.5rem)] flex flex-col items-center justify-center py-10">
+            <IntakeChat onReady={run} presets={PRESETS} />
+            <div className="mt-8">
+              {manual ? (
+                <div className="w-full max-w-2xl mx-auto">
+                  <AnalyzeForm onSubmit={run} loading={false} />
+                  <button onClick={() => setManual(false)} className="mt-3 block mx-auto text-[11px] mono text-muted hover:text-foreground transition">
+                    ← back to assistant
+                  </button>
+                </div>
+              ) : (
+                <button onClick={() => setManual(true)} className="text-xs text-foreground/60 hover:text-foreground border-b border-foreground/20 hover:border-foreground/50 pb-0.5 transition">
+                  or enter details manually
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {phase === "running" && (
+          <div className="min-h-[calc(100vh-3.5rem)] flex flex-col items-center justify-center py-10">
+            <div className="w-full max-w-xl">
+              {active && (
+                <div className="text-center mb-6">
+                  <div className="serif text-3xl">Analyzing your shipment</div>
+                  <p className="text-sm text-muted mt-2">
+                    {active.product} · {active.origin} → {active.destination}
+                    {active.shippingMode ? ` · ${active.shippingMode}` : ""}
+                  </p>
+                </div>
+              )}
+              <AgentConsole agents={agents} logs={logs} />
+            </div>
+          </div>
+        )}
+
+        {phase === "done" && (
+          <div className="space-y-5 py-8">
+            <div className="flex items-center justify-between">
+              <div>
+                <h1 className="text-xl font-semibold">Risk Analysis</h1>
+                {result && (
+                  <p className="text-sm text-muted mt-0.5">
+                    {result.input.product} · {result.input.origin} → {result.input.destination}
+                  </p>
+                )}
+              </div>
+              <button
+                onClick={reset}
+                className="text-sm px-3.5 py-2 rounded-lg border border-border bg-panel-2 hover:border-accent/40 transition"
+              >
+                New analysis
+              </button>
+            </div>
+            {error && (
+              <div className="rounded-xl border border-danger/40 bg-danger/10 text-danger px-4 py-3 text-sm">{error}</div>
+            )}
+            {result && <Dashboard result={result} />}
+          </div>
+        )}
       </main>
-    </div>
+    </>
   );
 }
