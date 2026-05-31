@@ -1,4 +1,4 @@
-// CargoGuard AI agent layer.
+// WayFinder agent layer.
 //
 // Each intelligence agent (commodity, freight, port, weather, geopolitical,
 // supplier, regulatory) issues live Bright Data web searches and then reasons

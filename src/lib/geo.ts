@@ -52,7 +52,7 @@ async function nominatim(place: string): Promise<[number, number] | null> {
   try {
     const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(place)}&format=json&limit=1`;
     const res = await fetch(url, {
-      headers: { "User-Agent": "CargoGuardAI/1.0 (logistics risk demo)" },
+      headers: { "User-Agent": "WayFinder/1.0 (logistics risk demo)" },
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) return null;

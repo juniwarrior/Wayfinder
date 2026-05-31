@@ -1,4 +1,4 @@
-// Core domain types for CargoGuard AI
+// Core domain types for WayFinder
 
 export interface ShipmentInput {
   product: string;

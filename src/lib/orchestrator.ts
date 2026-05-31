@@ -1,4 +1,4 @@
-// Orchestrates the full CargoGuard analysis pipeline and streams progress.
+// Orchestrates the full WayFinder analysis pipeline and streams progress.
 //
 // Flow:
 //   1. Product agent      -> category, HS codes, material breakdown, dependencies

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Redeploy CargoGuard to Azure after a code change. No GitHub needed.
+# Redeploy WayFinder to Azure after a code change. No GitHub needed.
 # Usage:  ./deploy.sh
 set -euo pipefail
 

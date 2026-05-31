@@ -1,8 +1,8 @@
-# CargoGuard AI 🛡️
+# WayFinder 🧭
 
 **A Bloomberg Terminal for your supply chain.** Built for the **Bright Data AI Agents & Web Data Hackathon**.
 
-CargoGuard AI predicts supply-chain disruptions, freight cost increases and shipping delays *before*
+WayFinder predicts supply-chain disruptions, freight cost increases and shipping delays *before*
 they impact a shipment. Enter a product, origin, destination, weight and ship date — a fleet of AI
 agents scans live web intelligence (via Bright Data) and returns a single actionable risk score,
 cost/delay forecasts, route optimization and recommended actions.
@@ -13,7 +13,7 @@ cost/delay forecasts, route optimization and recommended actions.
 
 ## What it does
 
-Input a shipment → CargoGuard runs a multi-agent pipeline:
+Input a shipment → WayFinder runs a multi-agent pipeline:
 
 | Agent | Role |
 | ----- | ---- |
